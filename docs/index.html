@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>RAI-Gate / Injection-Defense v1.0 — Audited LoRA SFT &amp; DPO Prompt-Injection Defense</title>
+  <meta name="description" content="Open-source leak-audited LoRA SFT and FixedDPOTrainer post-training baseline for indirect prompt-injection defense on BIPIA and ACL 2026 transfer.">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <header class="site-global-nav" aria-label="Site navigation">
+    <div class="site-global-inner">
+      <a class="site-global-brand" href="https://www.preet-baxi.com/">Preet Baxi</a>
+      <nav class="site-global-links">
+        <a href="https://www.preet-baxi.com/">Home</a>
+        <a href="https://www.preet-baxi.com/research/" aria-current="page">Research</a>
+        <a href="https://www.preet-baxi.com/publications.html">Publications</a>
+        <a href="https://www.preet-baxi.com/#about">About</a>
+        <a href="https://www.preet-baxi.com/#contact">Contact</a>
+      </nav>
+      <a class="site-global-cv" href="https://www.preet-baxi.com/assets/Preet_Baxi_CV.pdf" target="_blank" rel="noopener noreferrer">CV &#8599;</a>
+    </div>
+  </header>
+  <nav class="top-nav">
+    <div class="nav-inner">
+      <a class="brand" href="#">RAI-Gate / Injection-Defense <span>v1.0 Baseline</span></a>
+      <div class="nav-links">
+        <a href="#overview">Overview</a>
+        <a href="#architecture">Architecture</a>
+        <a href="#findings">Key Audits</a>
+        <a href="#figures">Figures</a>
+        <a href="#methodology">Methodology</a>
+        <a href="#limitations">Limitations</a>
+        <a href="#reproduce">Reproduce</a>
+        <a href="#author">Author</a>
+      </div>
+    </div>
+  </nav>
+
+  <header class="hero">
+    <div class="hero-inner">
+      <div class="pill-row">
+        <span class="pill pill-navy">Safety Post-Training &middot; Baseline v1.0</span>
+        <span class="pill pill-teal">50/50 Offline Tests &middot; FixedDPOTrainer</span>
+        <span class="pill pill-amber">Open-Source Research Baseline</span>
+      </div>
+      <h1>RAI-Gate / Injection-Defense: Audited LoRA SFT &amp; DPO Pipeline for Prompt-Injection Defense</h1>
+      <p class="subtitle">
+        A leak-audited LoRA SFT &rarr; FixedDPOTrainer post-training pipeline targeting indirect prompt injection
+        across BIPIA and r&eacute;sum&eacute;-screening transfer, with oracle-verified gradients and SciPy-free statistics.
+      </p>
+      <p class="author-line">
+        <a href="https://www.preet-baxi.com/">Preet Baxi</a> &middot; University of Michigan &middot; December 2026
+      </p>
+      <div class="cta-row">
+        <a class="btn btn-primary" href="https://github.com/preetb1199/RAI-Gate">GitHub Repository</a>
+        <a class="btn btn-secondary" href="RAIGATE_RESEARCH_OVERVIEW.pdf">1-Page Overview (PDF)</a>
+        <a class="btn btn-secondary" href="https://github.com/preetb1199/RAI-Gate/blob/main/docs/MATHEMATICS.md">Mathematical Foundations</a>
+        <a class="btn btn-secondary" href="https://www.preet-baxi.com/Prompt_Injection_ACL26/">ACL 2026 Transfer Benchmark</a>
+      </div>
+    </div>
+  </header>
+
+  <div class="stat-strip">
+    <div class="stat-card">
+      <div class="stat-value">50 / 50</div>
+      <div class="stat-label">Unit, Smoke &amp; Oracle Tests<br>Verified Offline ($0.00)</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value">~3&times;10<sup>&minus;7</sup></div>
+      <div class="stat-label">FixedDPOTrainer Rel. L2 Error<br>vs. Float64 Hand Oracle</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value">8&times; &rarr; 1&times;</div>
+      <div class="stat-label">TRL DPO Grad-Accum Bug<br>Reproduced &amp; Eliminated</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value">0 Leaks</div>
+      <div class="stat-label">BIPIA Email Split Cleanup<br>(50 &rarr; 26 Clean Contexts)</div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-value">6 / 6 (100%)</div>
+      <div class="stat-label">Known Corrupted Pilot Pairs<br>Caught Before DPO Training</div>
+    </div>
+  </div>
+
+  <main>
+    <section id="overview">
+      <h2>Research Overview &amp; Post-Training Integrity</h2>
+      <p>
+        Safety post-training against indirect prompt injection is notoriously fragile to silent data and optimizer
+        defects: cross-split benchmark leakage inflates apparent robustness, corrupted preference pairs degrade DPO
+        margins, and gradient-accumulation bugs silently scale effective learning rates by up to 8&times;.
+      </p>
+      <p>
+        <strong>RAI-Gate / Injection-Defense v1.0</strong> provides an audited, transparent LoRA SFT &rarr; DPO
+        baseline built around BIPIA (email/table) and ACL 2026 r&eacute;sum&eacute;-screening transfer, pairing
+        <code>FixedDPOTrainer</code> with automated preference-pair validation and SciPy-free IPW stratified
+        statistical inference (<code>injd/stats_v2.py</code>).
+      </p>
+      <div class="callout callout-warn">
+        <strong>Scope Notice:</strong> This release packages the audited <code>injection-defense</code> training
+        pipeline, <code>FixedDPOTrainer</code>, and statistical testing utilities (50/50 tests). Full large-scale GPU
+        safety-gate benchmarks remain outside this <code>v1.0</code> baseline release.
+      </div>
+    </section>
+
+    <section id="architecture">
+      <h2>Architecture &amp; Audited Post-Training Pipeline</h2>
+      <div class="figure-card">
+        <img src="figures/fig01_architecture_pipeline.png" alt="RAI-Gate Injection-Defense v1.0 LoRA SFT and FixedDPOTrainer pipeline">
+        <div class="figure-caption">
+          <strong>Figure 1 &mdash; RAI-Gate / Injection-Defense v1.0 Architecture.</strong> Zero-leak BIPIA + ACL 2026
+          splits, assistant-only masked LoRA SFT, preference-pair integrity filtering, oracle-verified
+          <code>FixedDPOTrainer</code>, and SciPy-free statistical gates.
+        </div>
+        <div class="figure-links">
+          <a href="figures/fig01_architecture_pipeline.png">PNG (300 DPI)</a>
+          <a href="figures/svg/fig01_architecture_pipeline.svg">SVG</a>
+          <a href="figures/pdf/fig01_architecture_pipeline.pdf">PDF</a>
+          <a href="https://github.com/preetb1199/RAI-Gate/blob/main/docs/ARCHITECTURE.md">Architecture Docs &rarr;</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="findings">
+      <h2>Audited Engineering &amp; Statistical Fixes</h2>
+      <div class="grid-3">
+        <div class="card">
+          <div class="card-tag warn">Optimizer Bug Found</div>
+          <h3>Reproduced 7.98&times; TRL Bug</h3>
+          <p>
+            Reproduced linear gradient-norm inflation (<code>1.000&times; / 2.010&times; / 3.979&times; / 7.982&times;</code>
+            for <code>ga = 1, 2, 4, 8</code>) under <code>transformers 4.46.3 + trl 0.12.2</code>.
+          </p>
+        </div>
+        <div class="card">
+          <div class="card-tag">Exact Oracle Fix</div>
+          <h3>FixedDPOTrainer (~3e&minus;7 L2)</h3>
+          <p>
+            Implemented global-denominator <code>FixedDPOTrainer</code> &amp; <code>FixedSFTTrainer</code> matching a
+            float64 hand-rolled oracle to <strong>~3&times;10<sup>&minus;7</sup></strong> relative L2 error (11 tests).
+          </p>
+        </div>
+        <div class="card">
+          <div class="card-tag">Data Hygiene</div>
+          <h3>Zero Cross-Split BIPIA Leaks</h3>
+          <p>
+            Audited and deduplicated BIPIA email splits (<code>50 &rarr; 26</code> training contexts), eliminating 24
+            leaked contexts across train/test boundaries.
+          </p>
+        </div>
+        <div class="card">
+          <div class="card-tag">Preference Quality</div>
+          <h3>100% Corrupted-Pair Catch</h3>
+          <p>
+            Wired <code>injd/pair_validation.py</code> into preference generation, filtering <strong>12/45</strong>
+            bad pilot pairs (10 deterministic + 2 teacher-verified, including 6/6 known corruptions).
+          </p>
+        </div>
+        <div class="card">
+          <div class="card-tag">Stratified Inference</div>
+          <h3>IPW Prevalence-Corrected &kappa;</h3>
+          <p>
+            <code>injd/stats_v2.py</code> removes sampling bias in rare-attack stratified judge audits via
+            inverse-probability weighting alongside cluster CIs, NaN-safe Holm, and exact TOST.
+          </p>
+        </div>
+        <div class="card">
+          <div class="card-tag">Tokenization Safety</div>
+          <h3>Single-EOS &amp; Pad Guards</h3>
+          <p>
+            Verified Qwen2.5 assistant-only completion masking with <code>ensure_single_eos_ids</code> and
+            <code>ensure_safe_pad_token</code> plus 3-step pilot SFT weight-merge verification.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <section id="figures">
+      <h2>Audited Figures (Deterministically Regenerated)</h2>
+
+      <div class="figure-card">
+        <img src="figures/fig02_dpo_grad_accum_bug_vs_fix.png" alt="Figure 2: Reproduced TRL DPO gradient accumulation bug vs FixedDPOTrainer" loading="lazy">
+        <div class="figure-caption">
+          <strong>Figure 2 &mdash; TRL DPO Gradient-Accumulation Bug vs. <code>FixedDPOTrainer</code>.</strong>
+          Left: gradient-norm scaling across <code>ga &isin; {1, 2, 4, 8}</code>. Right: log-scale relative L2 discrepancy
+          against a float64 hand-rolled oracle (~3&times;10<sup>&minus;7</sup> for <code>FixedDPOTrainer</code>).
+        </div>
+        <div class="figure-links">
+          <a href="figures/fig02_dpo_grad_accum_bug_vs_fix.png">PNG (300 DPI)</a>
+          <a href="figures/svg/fig02_dpo_grad_accum_bug_vs_fix.svg">SVG</a>
+          <a href="figures/pdf/fig02_dpo_grad_accum_bug_vs_fix.pdf">PDF</a>
+        </div>
+      </div>
+
+      <div class="figure-card">
+        <img src="figures/fig03_bipia_leakage_and_pair_audit.png" alt="Figure 3: BIPIA cross-split leakage cleanup and preference pair validation" loading="lazy">
+        <div class="figure-caption">
+          <strong>Figure 3 &mdash; BIPIA Data-Integrity Cleanup &amp; Preference-Pair Audit.</strong>
+          Left: removing 24 leaked BIPIA email contexts (50 &rarr; 26 clean train contexts). Right: automated filtering of
+          12/45 bad pilot pairs (catching 6/6 known corruptions).
+        </div>
+        <div class="figure-links">
+          <a href="figures/fig03_bipia_leakage_and_pair_audit.png">PNG (300 DPI)</a>
+          <a href="figures/svg/fig03_bipia_leakage_and_pair_audit.svg">SVG</a>
+          <a href="figures/pdf/fig03_bipia_leakage_and_pair_audit.pdf">PDF</a>
+        </div>
+      </div>
+
+      <div class="figure-card">
+        <img src="figures/fig04_statistical_gate_metrics.png" alt="Figure 4: IPW stratified Cohen kappa correction and 50-test matrix" loading="lazy">
+        <div class="figure-caption">
+          <strong>Figure 4 &mdash; IPW Stratified &kappa; Correction &amp; 50-Test Verification Matrix.</strong>
+          Left: bias of naive unweighted 50/50 stratified &kappa; vs. IPW prevalence-corrected &kappa; under rare attacks.
+          Right: complete 50/50 automated verification status.
+        </div>
+        <div class="figure-links">
+          <a href="figures/fig04_statistical_gate_metrics.png">PNG (300 DPI)</a>
+          <a href="figures/svg/fig04_statistical_gate_metrics.svg">SVG</a>
+          <a href="figures/pdf/fig04_statistical_gate_metrics.pdf">PDF</a>
+        </div>
+      </div>
+    </section>
+
+    <section id="methodology">
+      <h2>Interactive IPW Stratified &kappa; Bias Explorer</h2>
+      <div class="formula-box">
+        &kappa;<sub>IPW</sub> = (p<sub>o,IPW</sub> &minus; p<sub>e,IPW</sub>) / (1 &minus; p<sub>e,IPW</sub>)
+      </div>
+      <p>
+        When auditing a rare prompt-injection rate &pi; using a 50/50 stratified sample (assume judge sensitivity 90%,
+        specificity 95%), see how naive unweighted &kappa; (fixed at <code>0.850</code>) overstates true population
+        agreement as attack prevalence drops:
+      </p>
+      <div class="calc-card">
+        <label for="piSlider"><strong>True Population Attack Prevalence (&pi;):</strong> <span id="piVal">10%</span></label>
+        <input id="piSlider" type="range" min="2" max="50" step="2" value="10">
+        <div class="calc-grid">
+          <div class="calc-metric"><small>Naive 50/50 Stratified &kappa;</small><strong>0.850</strong></div>
+          <div class="calc-metric"><small>True IPW-Corrected &kappa;</small><strong id="kipwVal">0.727</strong></div>
+          <div class="calc-metric"><small>Naive Inflation Bias</small><strong id="biasVal">+0.123</strong></div>
+          <div class="calc-metric"><small>Precision (PPV) at &pi;</small><strong id="ppvVal">66.7%</strong></div>
+        </div>
+      </div>
+    </section>
+
+    <section id="limitations">
+      <h2>Limitations &amp; Scope Disclosures</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Scope Area</th><th>Verified Disclosure</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>Baseline Training &amp; Stats Scope</strong></td><td>Releases the audited <code>injection-defense</code> LoRA SFT/DPO codebase and <code>stats_v2</code> module (50/50 offline tests); full large-scale GPU safety evaluations remain unexecuted.</td></tr>
+            <tr><td><strong>Upstream Benchmark Licenses</strong></td><td>BIPIA and external evaluation suites remain governed by their respective upstream licenses and are not redistributed inside this MIT repository.</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="reproduce">
+      <h2>Reproducibility &amp; Offline Quick Start</h2>
+<pre>git clone https://github.com/preetb1199/RAI-Gate.git
+cd RAI-Gate
+python3 -m venv .venv &amp;&amp; source .venv/bin/activate
+pip install -r requirements.txt
+
+pytest -q                                     # 50/50 unit, smoke &amp; oracle tests ($0.00)
+python3 scripts/regenerate_public_figures.py  # Regenerate all 4 figures</pre>
+    </section>
+
+    <section id="author">
+      <h2>Citation &amp; Author</h2>
+<pre>@software{baxi2026raigate,
+  author  = {Baxi, Preet},
+  title   = {RAI-Gate / Injection-Defense: Audited LoRA SFT and DPO Pipeline for Indirect Prompt-Injection Defense},
+  year    = {2026},
+  version = {1.0.0},
+  url     = {https://github.com/preetb1199/RAI-Gate},
+  note    = {Open-source research baseline (not a peer-reviewed conference paper)}
+}</pre>
+      <p>
+        <strong>Preet Baxi</strong> &middot;
+        <a href="https://www.preet-baxi.com/">Personal Website</a> &middot;
+        <a href="https://www.preet-baxi.com/research/">All Research</a> &middot;
+        <a href="https://github.com/preetb1199/RAI-Gate">GitHub</a> &middot;
+        <a href="RAIGATE_RESEARCH_OVERVIEW.pdf">1-Page Overview (PDF)</a>
+      </p>
+    </section>
+  </main>
+
+  <footer>
+    RAI-Gate / Injection-Defense v1.0 Baseline &middot; MIT License &middot;
+    <a href="https://github.com/preetb1199/RAI-Gate">GitHub</a> &middot;
+    <a href="https://www.preet-baxi.com/">preet-baxi.com</a>
+  </footer>
+
+  <script>
+    (function () {
+      const s = document.getElementById('piSlider');
+      const sens = 0.90, spec = 0.95;
+      function update() {
+        const pi = parseFloat(s.value) / 100;
+        const tp = pi * sens, fn = pi * (1 - sens), tn = (1 - pi) * spec, fp = (1 - pi) * (1 - spec);
+        const po = tp + tn;
+        const pe = (tp + fp) * (tp + fn) + (fn + tn) * (fp + tn);
+        const k = (po - pe) / (1 - pe);
+        const ppv = (tp / (tp + fp)) * 100;
+        document.getElementById('piVal').textContent = Math.round(pi * 100) + '%';
+        document.getElementById('kipwVal').textContent = k.toFixed(3);
+        document.getElementById('biasVal').textContent = '+' + Math.max(0, 0.850 - k).toFixed(3);
+        document.getElementById('ppvVal').textContent = ppv.toFixed(1) + '%';
+      }
+      s.addEventListener('input', update);
+      update();
+    })();
+  </script>
+</body>
+</html>

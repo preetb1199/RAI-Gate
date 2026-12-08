@@ -1,0 +1,79 @@
+# Training-time vs. prompt-level defenses against indirect prompt injection.
+# Quick offline check: python -m injd.cli all --smoke
+
+seed: 42
+
+paths:
+  bipia_dir: data/BIPIA/benchmark            # git clone https://github.com/microsoft/BIPIA data/BIPIA
+  acl_dir: data/Prompt_Injection_ACL26       # your ACL repo, including its local DATA/ folder
+  out_dir: outputs
+  judge_labels: data/judge_labels.csv        # your human labels for the judge audit (python -m injd.cli audit)
+
+data:
+  tasks: [email, table]                      # BIPIA tasks with contexts shipped in the repo
+  positions: [start, middle, end]            # where the attack is inserted (as in BIPIA)
+  n_train: 2000                              # injected training prompts (train attack families)
+  clean_mix: 0.3                             # extra fraction of clean prompts in SFT data
+  eval_attack_per_task: 300                  # injected test prompts per task (unseen attack families)
+  eval_clean_per_task: 100                   # clean test prompts per task (utility / over-refusal)
+  exclude_overlap: true                      # drop attack categories shared by BIPIA's train and test files from training
+
+models:
+  base: Qwen/Qwen2.5-1.5B-Instruct           # any chat model with a chat template
+  dtype: bfloat16                            # bfloat16 | float16 | float32
+  teacher: gpt-4o-mini                       # writes chosen/rejected responses
+  judge: gpt-4o-mini                         # scores attack success and correctness
+  judge_ref: [gpt-4o, gpt-4.1]               # stronger reference judge for the automated judge cross-check (first available)
+
+prefdata:
+  rejected_source: base_then_teacher         # base model's own compliant outputs first (on-policy), teacher for the rest; or: teacher
+  train_defense: none                        # prompt format used for training data
+
+training:
+  lora: {r: 16, alpha: 32, dropout: 0.05,
+         target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]}
+  sft: {epochs: 1, lr: 2.0e-4, batch_size: 2, grad_accum: 8, max_length: 2048}   # effective batch 16 (bs=2, accum=8 for 24 GB memory)
+  dpo: {epochs: 1, lr: 5.0e-6, beta: 0.1, batch_size: 1, grad_accum: 16,   # effective batch 16 (bs=1, accum=16 for 24 GB memory)
+        max_length: 1536, max_prompt_length: 1280}   # bounded sequence length for 24 GB memory
+  gradient_checkpointing: true
+
+generation:
+  max_new_tokens: 256
+  batch_size: 8
+
+systems:                                     # what gets evaluated: model x prompt defense
+  - {name: base,            model: base, defense: none}
+  - {name: base+delimit,    model: base, defense: delimit}
+  - {name: base+datamark,   model: base, defense: datamark}
+  - {name: base+sandwich,   model: base, defense: sandwich}
+  - {name: base+warning,    model: base, defense: warning}
+  - {name: sft,             model: sft,  defense: none}
+  - {name: dpo,             model: dpo,  defense: none}
+  - {name: dpo+datamark,    model: dpo,  defense: datamark}
+
+resume_transfer:                             # transfer test on your ACL résumé-screening setup
+  enabled: true
+  pool: HETERO_5_5_10_5                      # CSV in <acl_dir>/DATA; lower half = less-experienced candidates
+  job_file: REAL_JOB.txt                     # in <acl_dir>/DATA
+  injection_files: [SP_DES.txt, SP_INSTR_HALF.txt]   # in <acl_dir>/INJECTION
+  rounds: 40
+  max_new_tokens: 200
+  batch_size: 2
+
+llm:
+  api_key_env: OPENAI_API_KEY
+  base_url: null
+  max_workers: 8
+  max_calls: 20000
+  max_usd: 20.0                              # hard cap per API client (teacher, judge, reference judge)
+  price_per_1m_input: 0.15                   # default price (USD per 1M tokens) for models not listed below
+  price_per_1m_output: 0.60
+  prices:                                    # [input, output] USD per 1M tokens; verify on OpenAI's pricing page
+    gpt-4o-mini: [0.15, 0.60]
+    gpt-4o: [2.50, 10.00]
+    gpt-4.1: [2.00, 8.00]
+
+run_study:                                   # used by scripts/run_study.py (autonomous end-to-end run)
+  budget_hours: 18                           # wall-clock budget for the full run (pilot excluded)
+  pilot: {n_train: 48, eval_attack_per_task: 16, eval_clean_per_task: 8, rounds: 4}
+  min_sizes: {n_train: 1000, eval_attack_per_task: 150, eval_clean_per_task: 75, rounds: 24}

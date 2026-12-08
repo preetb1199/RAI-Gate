@@ -1,0 +1,10 @@
+# GPU stages: fine-tuning and local generation. Install PyTorch for your CUDA version first:
+#   https://pytorch.org/get-started/locally/
+# Versions are pinned to a combination whose APIs this code targets (torch 2.5.1 has CUDA, Apple-silicon MPS and CPU wheels).
+torch==2.5.1
+transformers==4.46.3
+trl==0.12.2
+peft==0.13.2
+accelerate==1.1.1
+datasets==3.1.0
+safetensors>=0.4

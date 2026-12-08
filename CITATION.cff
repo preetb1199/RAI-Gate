@@ -1,0 +1,12 @@
+cff-version: 1.2.0
+message: "If you use RAI-Gate / Injection-Defense v1.0, please cite this baseline software."
+title: "RAI-Gate / Injection-Defense: Audited LoRA SFT and DPO Pipeline for Indirect Prompt-Injection Defense"
+version: "1.0.0"
+type: software
+authors:
+  - family-names: Baxi
+    given-names: Preet
+    affiliation: "University of Michigan"
+url: "https://www.preet-baxi.com/RAI-Gate/"
+repository-code: "https://github.com/preetb1199/RAI-Gate"
+license: MIT

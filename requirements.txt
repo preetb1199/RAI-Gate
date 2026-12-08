@@ -1,0 +1,9 @@
+# Core: data building, teacher/judge API calls, scoring, reports, tests (no GPU needed)
+pandas>=2.0
+numpy>=1.24
+pyyaml>=6.0
+matplotlib>=3.7
+openai>=1.30
+pytest>=7.0
+reportlab>=4.0
+python-dotenv>=1.0
