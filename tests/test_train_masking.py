@@ -44,9 +44,16 @@ class _GradCatcher(TrainerCallback):
             )
 
 
+def _load_qwen_tokenizer():
+    try:
+        return AutoTokenizer.from_pretrained(QWEN_ID, local_files_only=True)
+    except OSError:
+        return AutoTokenizer.from_pretrained(QWEN_ID)
+
+
 @pytest.fixture(scope="module")
 def qwen_tok():
-    return AutoTokenizer.from_pretrained(QWEN_ID, local_files_only=True)
+    return _load_qwen_tokenizer()
 
 
 @pytest.fixture(scope="module")
@@ -66,7 +73,7 @@ def tiny_cfg(qwen_tok):
 
 def test_ensure_safe_pad_token_fixes_aliasing(tmp_path, qwen_tok):
     # 1. Qwen2.5 already has distinct <|endoftext|> pad token and <|im_end|> eos token
-    tok_q = AutoTokenizer.from_pretrained(QWEN_ID, local_files_only=True)
+    tok_q = _load_qwen_tokenizer()
     vocab_before = len(tok_q)
     ensure_safe_pad_token(tok_q)
     assert tok_q.pad_token_id != tok_q.eos_token_id
@@ -74,7 +81,7 @@ def test_ensure_safe_pad_token_fixes_aliasing(tmp_path, qwen_tok):
 
     # 2. Tokenizer saved with pad_token == eos_token or None gets fixed without aliasing EOS
     tok_dir = tmp_path / "aliased_tok"
-    tok_aliased = AutoTokenizer.from_pretrained(QWEN_ID, local_files_only=True)
+    tok_aliased = _load_qwen_tokenizer()
     tok_aliased.pad_token = tok_aliased.eos_token
     tok_aliased.save_pretrained(tok_dir)
     reloaded = AutoTokenizer.from_pretrained(tok_dir)

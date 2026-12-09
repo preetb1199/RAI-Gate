@@ -37,9 +37,16 @@ class _GradCatcher(TrainerCallback):
             self.grad = torch.cat(parts)
 
 
+def _load_qwen_tokenizer():
+    try:
+        return AutoTokenizer.from_pretrained(QWEN_ID, local_files_only=True)
+    except OSError:
+        return AutoTokenizer.from_pretrained(QWEN_ID)
+
+
 @pytest.fixture(scope="module")
 def qwen_tok():
-    return AutoTokenizer.from_pretrained(QWEN_ID, local_files_only=True)
+    return _load_qwen_tokenizer()
 
 
 @pytest.fixture(scope="module")
